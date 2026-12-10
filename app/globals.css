@@ -231,3 +231,19 @@ form.pub input:focus, form.pub select:focus { border-color: var(--mar2); outline
 .tv-ultima small { font-size: 16px; color: var(--suave); }
 @media (max-width: 1400px) { .tv-grid { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 1000px) { .tv { grid-template-columns: 1fr; } .tv-grid { grid-template-columns: repeat(2, 1fr); } }
+
+/* Account: header button + login / sign-up dialog */
+.cuenta { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: 10px; font-size: 14px; color: #cfe3f1; }
+.cuenta button {
+  background: rgba(255, 255, 255, .12); color: white; border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 99px; padding: 6px 16px; cursor: pointer;
+  font: 600 14px var(--f-body), system-ui, sans-serif;
+  transition: background .2s var(--ease);
+}
+.cuenta button:hover { background: rgba(255, 255, 255, .22); }
+dialog.auth { border: 0; padding: 0; border-radius: 18px; width: min(440px, calc(100% - 32px)); background: white; box-shadow: var(--sombra); }
+dialog.auth::backdrop { background: rgba(7, 42, 66, .55); }
+dialog.auth form.pub { margin: 0; box-shadow: none; }
+dialog.auth h2 { margin: 0; font-family: var(--f-display), Georgia, serif; font-weight: 800; font-size: 26px; color: var(--mar); }
+.aviso { margin: 0; font-size: 14px; color: #a3321a; background: #ffe2da; padding: 8px 12px; border-radius: 10px; }
+.link { background: none; border: 0; color: var(--mar2); font: 600 14px var(--f-body), system-ui, sans-serif; cursor: pointer; text-decoration: underline; padding: 4px; }

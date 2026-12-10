@@ -1,9 +1,11 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useCapturas, EMOJI, hace, fotoDe } from "../lib/useCapturas";
+import { useSesion } from "../lib/useSesion";
 import MapaPuertos from "./MapaPuertos";
+import Cuenta from "./Cuenta";
 
 const ESPECIES = ["Atún aleta amarilla", "Dorado", "Pargo", "Corvina", "Picudo", "Albacora", "Camarón", "Concha", "Langosta", "Pulpo", "Otro"];
 const LUGARES = ["Playita Mía", "Los Esteros", "Mercado Central", "San Mateo", "Jaramijó", "Santa Marianita"];
@@ -16,6 +18,14 @@ export default function Home() {
   const [enviando, setEnviando] = useState(false);
   const [form, setForm] = useState({ especie: ESPECIES[0], precio: "", unidad: "lb", cantidad: "", vendedor: "", lugar: LUGARES[0], whatsapp: "" });
   const [foto, setFoto] = useState(null);
+  const { user, perfil, rol } = useSesion();
+  const [login, setLogin] = useState(false);
+  const esAdmin = rol === "admin";
+
+  // Pre-fill seller data from the profile without overwriting what the user typed.
+  useEffect(() => {
+    if (perfil) setForm((f) => ({ ...f, vendedor: f.vendedor || perfil.nombre, whatsapp: f.whatsapp || perfil.whatsapp || "" }));
+  }, [perfil]);
 
   const visibles = useMemo(
     () => capturas.filter((c) => (filtro === "Todas" || c.especie === filtro) && (!lugar || c.lugar === lugar)),
@@ -47,7 +57,8 @@ export default function Home() {
   }
 
   async function agotado(id) {
-    await supabase.from("capturas").update({ disponible: false }).eq("id", id);
+    const { error } = await supabase.from("capturas").update({ disponible: false }).eq("id", id);
+    if (error) alert("No se pudo marcar: " + error.message);
   }
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -55,6 +66,7 @@ export default function Home() {
   return (
     <>
       <header>
+        <Cuenta user={user} perfil={perfil} abierto={login} setAbierto={setLogin} />
         <h1>🎣 Pesca del Día · Manta</h1>
         <p>Lo que llegó hoy al puerto, directo del pescador. Sin intermediarios.</p>
         <span className="live"><span className="dot" /> En vivo</span>
@@ -67,13 +79,19 @@ export default function Home() {
           <div className="stat"><b>{stats.atun}</b><span>atún más barato / lb</span></div>
         </div>
 
-        <div className="bar">
-          <button className="btn" onClick={() => setAbierto(!abierto)}>
-            {abierto ? "Cerrar" : "+ Publicar mi pesca"}
-          </button>
-        </div>
+        {rol === "pescador" ? (
+          <div className="bar">
+            <button className="btn" onClick={() => setAbierto(!abierto)}>
+              {abierto ? "Cerrar" : "+ Publicar mi pesca"}
+            </button>
+          </div>
+        ) : !user && (
+          <div className="bar">
+            <button className="btn sec" onClick={() => setLogin(true)}>¿Eres pescador? Entra para publicar</button>
+          </div>
+        )}
 
-        {abierto && (
+        {abierto && rol === "pescador" && (
           <form className="pub" onSubmit={publicar}>
             <label>Especie
               <select value={form.especie} onChange={set("especie")}>{ESPECIES.map((x) => <option key={x}>{x}</option>)}</select>
@@ -133,7 +151,9 @@ export default function Home() {
                     {c.disponible && (
                       <div className="acciones">
                         {c.whatsapp && <a className="wa" href={`https://wa.me/${c.whatsapp}?text=${msg}`} target="_blank">Lo quiero</a>}
-                        <button className="btn sec" onClick={() => agotado(c.id)}>Se acabó</button>
+                        {user && (c.user_id === user.id || esAdmin) && (
+                          <button className="btn sec" onClick={() => agotado(c.id)}>Se acabó</button>
+                        )}
                       </div>
                     )}
                   </div>

@@ -7,6 +7,7 @@ const body = Figtree({ subsets: ["latin"], weight: ["400", "500", "600", "700"],
 export const metadata = {
   title: "Pesca del Día · Manta",
   description: "Lo que llegó hoy al puerto de Manta, en vivo.",
+  icons: { icon: "/logo.svg" },
 };
 
 export const viewport = { themeColor: "#0b3b5c" };

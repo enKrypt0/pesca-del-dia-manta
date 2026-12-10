@@ -15,7 +15,7 @@ export default function TV() {
     <div className="tv">
       <section className="tv-main">
         <div className="tv-head">
-          <h1>🎣 Pesca del Día · Manta</h1>
+          <h1><img className="logo" src="/logo.svg" alt="" width="56" height="56" />Pesca del Día · Manta</h1>
           <span className="live"><span className="dot" /> En vivo desde el puerto</span>
         </div>
 

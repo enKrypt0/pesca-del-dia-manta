@@ -315,3 +315,6 @@ dialog.auth form.pub { margin: 0; box-shadow: none; }
 dialog.auth h2 { margin: 0; font-family: var(--f-display), Georgia, serif; font-weight: 800; font-size: 26px; color: var(--mar); }
 .aviso { margin: 0; font-size: 14px; color: #a3321a; background: #ffe2da; padding: 8px 12px; border-radius: 10px; }
 .link { background: none; border: 0; color: var(--mar2); font: 600 14px var(--f-body), system-ui, sans-serif; cursor: pointer; text-decoration: underline; padding: 4px; }
+
+/* Logo sits inline with the title and scales with it */
+h1 .logo { width: 1.15em; height: 1.15em; vertical-align: -0.2em; margin-right: .3em; border-radius: 50%; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }

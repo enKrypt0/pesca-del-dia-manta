@@ -232,7 +232,7 @@ export default function Home() {
     <>
       <header>
         <Cuenta user={user} perfil={perfil} abierto={login} setAbierto={setLogin} />
-        <h1>🎣 Pesca del Día · Manta</h1>
+        <h1><img className="logo" src="/logo.svg" alt="" width="56" height="56" />Pesca del Día · Manta</h1>
         <p>Lo que llegó hoy al puerto, directo del pescador. Sin intermediarios.</p>
         <span className={`live ${enVivo === false ? "off" : ""}`} role="status">
           <span className="dot" /> {enVivo === false ? "Reconectando…" : "En vivo"}

@@ -1,6 +1,7 @@
 "use client";
 
-import { useCapturas, EMOJI, hace, fotoDe } from "../../lib/useCapturas";
+import { useCapturas, EMOJI, hace } from "../../lib/useCapturas";
+import FotoCaptura from "../FotoCaptura";
 
 const SITIO = "https://pesca-del-dia-manta.vercel.app";
 
@@ -30,9 +31,7 @@ export default function TV() {
           <div className="tv-grid">
             {disponibles.map((c) => (
               <div key={c.id} className={`tv-card ${nuevos.has(c.id) ? "nuevo" : ""}`}>
-                <div className="tv-foto">
-                  {fotoDe(c) ? <img src={fotoDe(c)} alt={c.especie} /> : EMOJI[c.especie] || "🐠"}
-                </div>
+                <FotoCaptura c={c} className="tv-foto" />
                 <div className="tv-body">
                   <h3>{c.especie}</h3>
                   <div className="tv-precio">${Number(c.precio).toFixed(2)} <small>/ {c.unidad}</small></div>

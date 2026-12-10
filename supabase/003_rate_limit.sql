@@ -24,6 +24,8 @@ create table if not exists limites.uso (
   creado timestamptz not null default now()
 );
 create index if not exists uso_clave_creado on limites.uso (clave, creado);
+-- No policies: only the SECURITY DEFINER functions below (running as the table owner) touch it.
+alter table limites.uso enable row level security;
 
 -- Role of the API caller ('anon' / 'authenticated'), null in the SQL Editor.
 create or replace function limites.rol_api() returns text

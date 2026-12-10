@@ -3,20 +3,24 @@
 import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
 
-// Approximate coordinates of Manta's landing sites and markets.
+// Approximate coordinates of Manta's landing sites and markets. Mercado Central,
+// Playita Mía and Los Esteros sit within ~2 km, so their labels point away from each other.
 const PUERTOS = {
-  "Santa Marianita": [-0.996, -80.831],
-  "San Mateo": [-0.959, -80.786],
-  "Mercado Central": [-0.948, -80.729],
-  "Playita Mía": [-0.943, -80.7155],
-  "Los Esteros": [-0.9525, -80.7],
-  "Jaramijó": [-0.928, -80.639],
+  "Santa Marianita": { pos: [-0.996, -80.831], dir: "top" },
+  "San Mateo": { pos: [-0.959, -80.786], dir: "top" },
+  "Mercado Central": { pos: [-0.948, -80.729], dir: "bottom" },
+  "Playita Mía": { pos: [-0.943, -80.7155], dir: "top" },
+  "Los Esteros": { pos: [-0.9525, -80.7], dir: "bottom" },
+  "Jaramijó": { pos: [-0.928, -80.639], dir: "top" },
 };
+const HACIA = { top: [0, -1], bottom: [0, 1], left: [-1, 0], right: [1, 0] };
 
 export default function MapaPuertos({ capturas, lugar, onLugar }) {
   const caja = useRef(null);
   const mapa = useRef(null);
   const capa = useRef(null);
+  const encuadrado = useRef(false);
+  const foco = useRef(null);
   const onLugarRef = useRef(onLugar);
   onLugarRef.current = onLugar;
 
@@ -44,21 +48,58 @@ export default function MapaPuertos({ capturas, lugar, onLugar }) {
     if (capa.current) import("leaflet").then(pintar);
   }, [clave]);
 
+  function elegir(nombre) {
+    onLugarRef.current(lugar === nombre ? null : nombre);
+  }
+
   function pintar(L) {
     capa.current.clearLayers();
-    for (const [nombre, pos] of Object.entries(PUERTOS)) {
+    for (const [nombre, { pos, dir }] of Object.entries(PUERTOS)) {
       const n = conteo[nombre] || 0;
       const on = lugar === nombre;
-      L.circleMarker(pos, {
-        radius: n ? 12 + Math.min(n, 6) * 3 : 7,
+      const radio = n ? 12 + Math.min(n, 6) * 3 : 7;
+      const [dx, dy] = HACIA[dir];
+      const m = L.circleMarker(pos, {
+        radius: radio,
         color: "#fff",
         weight: on ? 4 : 2,
         fillColor: on ? "#0b3b5c" : n ? "#e8553a" : "#8a9aa5",
         fillOpacity: 0.95,
       })
-        .bindTooltip(`<b>${nombre}</b><br>${n} ${n === 1 ? "captura" : "capturas"}`, { direction: "top", permanent: n > 0, className: "pin-tip" })
-        .on("click", () => onLugarRef.current(on ? null : nombre))
+        .bindTooltip(`<b>${nombre}</b><br>${n} ${n === 1 ? "captura" : "capturas"}`, {
+          direction: dir,
+          offset: [dx * (radio + 2), dy * (radio + 2)],
+          permanent: n > 0,
+          className: "pin-tip",
+        })
+        .on("click", () => elegir(nombre))
         .addTo(capa.current);
+
+      // Circle markers are plain SVG paths; make them reachable by keyboard.
+      const el = m.getElement();
+      el.setAttribute("tabindex", "0");
+      el.setAttribute("role", "button");
+      el.setAttribute("aria-pressed", String(on));
+      el.setAttribute("aria-label", `${nombre}: ${n} ${n === 1 ? "captura" : "capturas"}`);
+      el.addEventListener("keydown", (e) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        foco.current = nombre;
+        elegir(nombre);
+      });
+      if (foco.current === nombre) {
+        el.focus({ preventScroll: true });
+        foco.current = null;
+      }
+    }
+
+    // Frame the ports that have catches once, when the first data arrives.
+    const conDatos = Object.keys(PUERTOS).filter((p) => conteo[p]);
+    if (!encuadrado.current && conDatos.length) {
+      const puntos = (conDatos.length > 1 ? conDatos : Object.keys(PUERTOS)).map((p) => PUERTOS[p].pos);
+      // Padding leaves room for the permanent labels around the outer pins.
+      mapa.current.fitBounds(puntos, { padding: [60, 70], maxZoom: 14 });
+      encuadrado.current = true;
     }
   }
 

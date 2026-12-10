@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { supabase } from "../lib/supabase";
-import { useCapturas, EMOJI, hace } from "../lib/useCapturas";
+import { useCapturas, EMOJI, hace, fotoDe } from "../lib/useCapturas";
+import MapaPuertos from "./MapaPuertos";
 
 const ESPECIES = ["Atún aleta amarilla", "Dorado", "Pargo", "Corvina", "Picudo", "Albacora", "Camarón", "Concha", "Langosta", "Pulpo", "Otro"];
 const LUGARES = ["Playita Mía", "Los Esteros", "Mercado Central", "San Mateo", "Jaramijó", "Santa Marianita"];
@@ -10,14 +11,15 @@ const LUGARES = ["Playita Mía", "Los Esteros", "Mercado Central", "San Mateo", 
 export default function Home() {
   const { capturas, nuevos, stats } = useCapturas();
   const [filtro, setFiltro] = useState("Todas");
+  const [lugar, setLugar] = useState(null);
   const [abierto, setAbierto] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [form, setForm] = useState({ especie: ESPECIES[0], precio: "", unidad: "lb", cantidad: "", vendedor: "", lugar: LUGARES[0], whatsapp: "" });
   const [foto, setFoto] = useState(null);
 
   const visibles = useMemo(
-    () => capturas.filter((c) => filtro === "Todas" || c.especie === filtro),
-    [capturas, filtro]
+    () => capturas.filter((c) => (filtro === "Todas" || c.especie === filtro) && (!lugar || c.lugar === lugar)),
+    [capturas, filtro, lugar]
   );
 
   const especiesConDatos = ["Todas", ...Array.from(new Set(capturas.map((c) => c.especie)))];
@@ -103,6 +105,8 @@ export default function Home() {
           </form>
         )}
 
+        <MapaPuertos capturas={capturas} lugar={lugar} onLugar={setLugar} />
+
         <div className="bar">
           {especiesConDatos.map((x) => (
             <button key={x} className={`chip ${filtro === x ? "on" : ""}`} onClick={() => setFiltro(x)}>{x}</button>
@@ -117,8 +121,8 @@ export default function Home() {
               const msg = encodeURIComponent(`Hola ${c.vendedor}, vi en Pesca del Día que tienes ${c.especie} a $${Number(c.precio).toFixed(2)}/${c.unidad}. ¿Todavía hay?`);
               return (
                 <div key={c.id} className={`card ${nuevos.has(c.id) ? "nuevo" : ""} ${c.disponible ? "" : "agotado"}`}>
-                  <div className="foto" style={c.foto_url ? { backgroundImage: `url(${c.foto_url})` } : {}}>
-                    {!c.foto_url && (EMOJI[c.especie] || "🐠")}
+                  <div className="foto">
+                    {fotoDe(c) ? <img src={fotoDe(c)} alt={c.especie} loading="lazy" /> : EMOJI[c.especie] || "🐠"}
                   </div>
                   <div className="body">
                     {!c.disponible && <span className="tag">AGOTADO</span>}

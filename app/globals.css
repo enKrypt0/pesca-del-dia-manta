@@ -156,7 +156,21 @@ form.pub input, form.pub select {
 form.pub input:focus, form.pub select:focus { border-color: var(--mar2); outline: 3px solid rgba(14, 90, 134, .2); outline-offset: 0; }
 .vacio { text-align: center; padding: 56px 20px; color: var(--suave); font-size: 17px; background: white; border-radius: 18px; border: 1px dashed var(--borde); }
 
+.foto, .tv-foto { overflow: hidden; }
+.foto img, .tv-foto img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Port map: sea on top, sand coast below */
+.mapa { margin: 0 0 18px; background: linear-gradient(180deg, #d4e7f2, #b9d6e7); border-radius: 18px; box-shadow: var(--sombra); overflow: hidden; }
+.mapa figcaption { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 18px 0; }
+.mapa figcaption b { font-family: var(--f-display), Georgia, serif; font-size: 20px; color: var(--hondo); }
+.mapa figcaption span { font-size: 14px; color: var(--mar); }
+.mapa figcaption .chip { margin-left: auto; padding: 4px 12px; font-size: 13px; }
+.mapa-osm { height: 300px; margin-top: 12px; z-index: 0; }
+.pin-tip { font: 600 13px var(--f-body), sans-serif; color: var(--hondo); border-radius: 10px; border: 0; box-shadow: var(--sombra); }
+.leaflet-container { font-family: var(--f-body), sans-serif; }
+
 @media (max-width: 560px) {
+  .mapa-osm { height: 240px; }
   form.pub { grid-template-columns: 1fr; }
   .stat { padding: 12px 10px; }
   .stat b { font-size: 22px; }

@@ -6,6 +6,8 @@ import { useCapturas, hace } from "../lib/useCapturas";
 import { comprimirFoto, mensajeError } from "../lib/publicar";
 import MapaPuertos from "./MapaPuertos";
 import FotoCaptura from "./FotoCaptura";
+import { useSesion } from "../lib/useSesion";
+import Cuenta from "./Cuenta";
 
 const ESPECIES = ["Atún aleta amarilla", "Dorado", "Pargo", "Corvina", "Picudo", "Albacora", "Camarón", "Concha", "Langosta", "Pulpo", "Otro"];
 const LUGARES = ["Playita Mía", "Los Esteros", "Mercado Central", "San Mateo", "Jaramijó", "Santa Marianita"];
@@ -82,6 +84,15 @@ export default function Home() {
     window.addEventListener("pagehide", salir);
     return () => window.removeEventListener("pagehide", salir);
   }, []);
+
+  const { user, perfil, rol } = useSesion();
+  const [login, setLogin] = useState(false);
+  const esAdmin = rol === "admin";
+
+  // Pre-fill seller data from the profile without overwriting what the user typed.
+  useEffect(() => {
+    if (perfil) setForm((f) => ({ ...f, vendedor: f.vendedor || perfil.nombre, whatsapp: f.whatsapp || perfil.whatsapp || "" }));
+  }, [perfil]);
 
   const visibles = useMemo(
     () => capturas.filter((c) => (filtro === "Todas" || c.especie === filtro) && (!lugar || c.lugar === lugar)),
@@ -220,6 +231,7 @@ export default function Home() {
   return (
     <>
       <header>
+        <Cuenta user={user} perfil={perfil} abierto={login} setAbierto={setLogin} />
         <h1>🎣 Pesca del Día · Manta</h1>
         <p>Lo que llegó hoy al puerto, directo del pescador. Sin intermediarios.</p>
         <span className={`live ${enVivo === false ? "off" : ""}`} role="status">
@@ -243,13 +255,19 @@ export default function Home() {
           <div className="stat">{valor(stats.atun)}<span>atún más barato / lb</span></div>
         </div>
 
-        <div className="bar">
-          <button className="btn" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-controls="publicar">
-            {abierto ? "Cerrar" : "+ Publicar mi pesca"}
-          </button>
-        </div>
+        {rol === "pescador" ? (
+          <div className="bar">
+            <button className="btn" onClick={() => setAbierto(!abierto)} aria-expanded={abierto} aria-controls="publicar">
+              {abierto ? "Cerrar" : "+ Publicar mi pesca"}
+            </button>
+          </div>
+        ) : !user && (
+          <div className="bar">
+            <button className="btn sec" onClick={() => setLogin(true)}>¿Eres pescador? Entra para publicar</button>
+          </div>
+        )}
 
-        {abierto && (
+        {abierto && rol === "pescador" && (
           <form id="publicar" className="pub" onSubmit={publicar} noValidate>
             <label>Especie
               <select autoFocus value={form.especie} onChange={set("especie")}>{ESPECIES.map((x) => <option key={x}>{x}</option>)}</select>
@@ -348,7 +366,9 @@ export default function Home() {
                           {c.whatsapp && (
                             <a className="wa" href={`https://wa.me/${c.whatsapp}?text=${msg}`} target="_blank" rel="noopener noreferrer" aria-label={`Lo quiero: escribir a ${c.vendedor} por WhatsApp`}>Lo quiero</a>
                           )}
+                          {user && (c.user_id === user.id || esAdmin) && (
                           <button className="btn sec" onClick={() => agotado(c)} aria-label={`Se acabó: marcar ${c.especie} como agotado`}>Se acabó</button>
+                        )}
                         </div>
                       )}
                     </div>

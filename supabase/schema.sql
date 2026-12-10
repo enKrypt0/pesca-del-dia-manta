@@ -1,4 +1,5 @@
 -- Pesca del Día Manta: pegar en Supabase > SQL Editor > Run
+-- Después correr 002_auth_roles.sql (login, roles y RLS que reemplaza las políticas abiertas de abajo).
 
 create table if not exists public.capturas (
   id bigint generated always as identity primary key,

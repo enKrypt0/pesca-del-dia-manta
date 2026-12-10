@@ -3,10 +3,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useCapturas, hace } from "../lib/useCapturas";
+import { useSesion } from "../lib/useSesion";
 import { comprimirFoto, mensajeError } from "../lib/publicar";
 import MapaPuertos from "./MapaPuertos";
 import FotoCaptura from "./FotoCaptura";
-import { useSesion } from "../lib/useSesion";
 import Cuenta from "./Cuenta";
 
 const ESPECIES = ["Atún aleta amarilla", "Dorado", "Pargo", "Corvina", "Picudo", "Albacora", "Camarón", "Concha", "Langosta", "Pulpo", "Otro"];
@@ -45,6 +45,14 @@ export default function Home() {
   const [form, setForm] = useState({ especie: ESPECIES[0], precio: "", unidad: "lb", cantidad: "", vendedor: "", lugar: LUGARES[0], whatsapp: "" });
   const [errores, setErrores] = useState({});
   const [foto, setFoto] = useState(null);
+  const { user, perfil, rol } = useSesion();
+  const [login, setLogin] = useState(false);
+  const esAdmin = rol === "admin";
+
+  // Pre-fill seller data from the profile without overwriting what the user typed.
+  useEffect(() => {
+    if (perfil) setForm((f) => ({ ...f, vendedor: f.vendedor || perfil.nombre, whatsapp: f.whatsapp || perfil.whatsapp || "" }));
+  }, [perfil]);
   const [preview, setPreview] = useState(null);
   const [toast, setToast] = useState(null);
   const [irA, setIrA] = useState(null);
@@ -90,15 +98,6 @@ export default function Home() {
     window.addEventListener("pagehide", salir);
     return () => window.removeEventListener("pagehide", salir);
   }, []);
-
-  const { user, perfil, rol } = useSesion();
-  const [login, setLogin] = useState(false);
-  const esAdmin = rol === "admin";
-
-  // Pre-fill seller data from the profile without overwriting what the user typed.
-  useEffect(() => {
-    if (perfil) setForm((f) => ({ ...f, vendedor: f.vendedor || perfil.nombre, whatsapp: f.whatsapp || perfil.whatsapp || "" }));
-  }, [perfil]);
 
   const visibles = useMemo(
     () => capturas.filter((c) => (filtro === "Todas" || c.especie === filtro) && (!lugar || c.lugar === lugar)),
@@ -381,8 +380,8 @@ export default function Home() {
                             <a className="wa" href={`https://wa.me/${c.whatsapp}?text=${msg}`} target="_blank" rel="noopener noreferrer" aria-label={`Lo quiero: escribir a ${c.vendedor} por WhatsApp`}>Lo quiero</a>
                           )}
                           {user && (c.user_id === user.id || esAdmin) && (
-                          <button className="btn sec" disabled={marcando.has(c.id)} onClick={() => agotado(c)} aria-label={`Se acabó: marcar ${c.especie} como agotado`}>Se acabó</button>
-                        )}
+                            <button className="btn sec" disabled={marcando.has(c.id)} onClick={() => agotado(c)} aria-label={`Se acabó: marcar ${c.especie} como agotado`}>Se acabó</button>
+                          )}
                         </div>
                       )}
                     </div>

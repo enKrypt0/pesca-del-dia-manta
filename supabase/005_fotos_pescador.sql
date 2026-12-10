@@ -1,4 +1,4 @@
--- Pesca del Día Manta · 004: subir fotos = solo pescadores + límite de velocidad
+-- Pesca del Día Manta · 005: subir fotos = solo pescadores + límite de velocidad
 --
 -- CÓMO CORRERLO
 --   Supabase > SQL Editor > New query > pegar todo > Run. Idempotente.

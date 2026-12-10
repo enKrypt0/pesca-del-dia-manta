@@ -9,7 +9,7 @@ const PUERTOS = {
   "Santa Marianita": { pos: [-0.996, -80.831], dir: "top" },
   "San Mateo": { pos: [-0.959, -80.786], dir: "top" },
   "Mercado Central": { pos: [-0.948, -80.729], dir: "bottom" },
-  "Playita Mía": { pos: [-0.943, -80.7155], dir: "top" },
+  "Playita Mía": { pos: [-0.9503, -80.7125], dir: "top" },
   "Los Esteros": { pos: [-0.9525, -80.7], dir: "bottom" },
   "Jaramijó": { pos: [-0.928, -80.639], dir: "top" },
 };

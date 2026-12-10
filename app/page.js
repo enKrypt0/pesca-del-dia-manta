@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { useCapturas, EMOJI, hace, fotoDe } from "../lib/useCapturas";
 import { useSesion } from "../lib/useSesion";
+import { comprimirFoto, mensajeError } from "../lib/publicar";
 import MapaPuertos from "./MapaPuertos";
 import Cuenta from "./Cuenta";
 
@@ -36,13 +37,17 @@ export default function Home() {
 
   async function publicar(e) {
     e.preventDefault();
+    if (enviando) return;
     setEnviando(true);
     try {
       let foto_url = null;
       if (foto) {
-        const ruta = `${Date.now()}-${foto.name.replace(/[^a-zA-Z0-9.]/g, "")}`;
-        const { error } = await supabase.storage.from("fotos").upload(ruta, foto);
-        if (!error) foto_url = supabase.storage.from("fotos").getPublicUrl(ruta).data.publicUrl;
+        const archivo = await comprimirFoto(foto);
+        const ruta = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${archivo.type.split("/")[1] || "jpg"}`;
+        // Unique names never change, so browsers and the CDN may cache them for a year.
+        const { error } = await supabase.storage.from("fotos").upload(ruta, archivo, { contentType: archivo.type, cacheControl: "31536000" });
+        if (error) throw error;
+        foto_url = supabase.storage.from("fotos").getPublicUrl(ruta).data.publicUrl;
       }
       const { error } = await supabase.from("capturas").insert({ ...form, precio: Number(form.precio), foto_url });
       if (error) throw error;
@@ -50,15 +55,23 @@ export default function Home() {
       setFoto(null);
       setAbierto(false);
     } catch (err) {
-      alert("No se pudo publicar: " + err.message);
+      alert(mensajeError(err));
     } finally {
       setEnviando(false);
     }
   }
 
+  // Ref guard blocks double taps before React re-renders; state disables the button.
+  const marcandoRef = useRef(new Set());
+  const [marcando, setMarcando] = useState(new Set());
   async function agotado(id) {
+    if (marcandoRef.current.has(id)) return;
+    marcandoRef.current.add(id);
+    setMarcando(new Set(marcandoRef.current));
     const { error } = await supabase.from("capturas").update({ disponible: false }).eq("id", id);
-    if (error) alert("No se pudo marcar: " + error.message);
+    if (error) alert(mensajeError(error));
+    marcandoRef.current.delete(id);
+    setMarcando(new Set(marcandoRef.current));
   }
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
@@ -152,7 +165,7 @@ export default function Home() {
                       <div className="acciones">
                         {c.whatsapp && <a className="wa" href={`https://wa.me/${c.whatsapp}?text=${msg}`} target="_blank">Lo quiero</a>}
                         {user && (c.user_id === user.id || esAdmin) && (
-                          <button className="btn sec" onClick={() => agotado(c.id)}>Se acabó</button>
+                          <button className="btn sec" disabled={marcando.has(c.id)} onClick={() => agotado(c.id)}>Se acabó</button>
                         )}
                       </div>
                     )}

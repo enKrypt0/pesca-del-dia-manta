@@ -376,7 +376,7 @@ export default function Home() {
                       <div className="meta">🕒 {hace(c.created_at)}</div>
                       {c.disponible && (
                         <div className="acciones">
-                          {c.whatsapp && (
+                          {c.whatsapp && c.user_id !== user?.id && (
                             <a className="wa" href={`https://wa.me/${c.whatsapp}?text=${msg}`} target="_blank" rel="noopener noreferrer" aria-label={`Lo quiero: escribir a ${c.vendedor} por WhatsApp`}>Lo quiero</a>
                           )}
                           {user && (c.user_id === user.id || esAdmin) && (

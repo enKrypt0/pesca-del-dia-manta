@@ -13,6 +13,8 @@ const ESPECIES = ["Atún aleta amarilla", "Dorado", "Pargo", "Corvina", "Picudo"
 const LUGARES = ["Playita Mía", "Los Esteros", "Mercado Central", "San Mateo", "Jaramijó", "Santa Marianita"];
 const RECORDAR = "pesca:vendedor";
 const DESHACER_MS = 5000;
+// Same limits as the check constraints in supabase/003_rate_limit.sql.
+const MAX = { vendedor: 60, cantidad: 40 };
 
 // Accepts 0991234567, +593 99 123 4567 or 593991234567 and returns 593991234567, else null.
 function normalizarWhatsapp(v) {
@@ -26,8 +28,10 @@ function validar(f) {
   const e = {};
   const precio = Number(f.precio);
   if (!f.precio || !(precio > 0)) e.precio = "Pon el precio, por ejemplo 2.50.";
-  else if (precio >= 1e6) e.precio = "Ese precio es demasiado alto.";
+  else if (precio >= 1000) e.precio = "El precio debe ser menor a $1000.";
   if (!f.vendedor.trim()) e.vendedor = "Escribe tu nombre para que te reconozcan.";
+  else if (f.vendedor.trim().length > MAX.vendedor) e.vendedor = `Máximo ${MAX.vendedor} letras.`;
+  if (f.cantidad.trim().length > MAX.cantidad) e.cantidad = `Máximo ${MAX.cantidad} letras.`;
   if (f.whatsapp.trim() && !normalizarWhatsapp(f.whatsapp)) e.whatsapp = "Usa un celular de Ecuador, por ejemplo 0991234567.";
   return e;
 }
@@ -46,6 +50,8 @@ export default function Home() {
   const [irA, setIrA] = useState(null);
   const toastTimer = useRef(null);
   const pendiente = useRef(null);
+  const marcandoRef = useRef(new Set());
+  const [marcando, setMarcando] = useState(new Set());
   const fotoInput = useRef(null);
 
   // Remembered seller details are read after mount so server and client HTML match.
@@ -127,14 +133,13 @@ export default function Home() {
     setEnviando(true);
     try {
       let foto_url = null;
-      let sinFoto = false;
       if (foto) {
         const archivo = await comprimirFoto(foto);
         const ruta = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${archivo.type.split("/")[1] || "jpg"}`;
         // Unique names never change, so browsers and the CDN may cache them for a year.
         const { error } = await supabase.storage.from("fotos").upload(ruta, archivo, { contentType: archivo.type, cacheControl: "31536000" });
-        if (error) sinFoto = true;
-        else foto_url = supabase.storage.from("fotos").getPublicUrl(ruta).data.publicUrl;
+        if (error) throw error;
+        foto_url = supabase.storage.from("fotos").getPublicUrl(ruta).data.publicUrl;
       }
       const fila = {
         ...form,
@@ -159,15 +164,19 @@ export default function Home() {
       setForm((f) => ({ ...f, precio: "", cantidad: "" }));
       setFoto(null);
       setAbierto(false);
-      avisar({
-        tipo: "ok",
-        texto: sinFoto ? "¡Publicado! La foto no se pudo subir, mostramos una de referencia." : "¡Publicado! Ya aparece en el feed.",
-      });
+      avisar({ tipo: "ok", texto: "¡Publicado! Ya aparece en el feed." });
     } catch (err) {
       avisar({ tipo: "error", texto: mensajeError(err), ms: 8000 });
     } finally {
       setEnviando(false);
     }
+  }
+
+  // Ref guard blocks double taps before React re-renders; state disables the button.
+  function marcar(id, si) {
+    if (si) marcandoRef.current.add(id);
+    else marcandoRef.current.delete(id);
+    setMarcando(new Set(marcandoRef.current));
   }
 
   // "Se acabó" is applied on screen at once and saved when the undo window closes.
@@ -177,13 +186,16 @@ export default function Home() {
     clearTimeout(p.timer);
     pendiente.current = null;
     supabase.from("capturas").update({ disponible: false }).eq("id", p.id).then(({ error }) => {
+      marcar(p.id, false);
       if (!error) return;
       actualizar(p.id, { disponible: true });
-      avisar({ tipo: "error", texto: "No se pudo marcar como agotado. Intenta otra vez.", ms: 8000 });
+      avisar({ tipo: "error", texto: mensajeError(error), ms: 8000 });
     });
   }
 
   function agotado(c) {
+    if (marcandoRef.current.has(c.id)) return;
+    marcar(c.id, true);
     confirmarAgotado();
     actualizar(c.id, { disponible: false });
     pendiente.current = { id: c.id, timer: setTimeout(confirmarAgotado, DESHACER_MS) };
@@ -192,13 +204,14 @@ export default function Home() {
 
   function deshacer(id) {
     const p = pendiente.current;
-    if (p?.id === id) {
-      clearTimeout(p.timer);
-      pendiente.current = null;
-    } else {
-      // The undo window already closed and the change was saved; revert it.
-      supabase.from("capturas").update({ disponible: true }).eq("id", id).then(() => {});
+    if (p?.id !== id) {
+      // Already saved: the database only allows disponible true -> false (003_rate_limit.sql).
+      avisar({ tipo: "error", texto: "Ya quedó guardado como agotado y no se puede deshacer.", ms: 8000 });
+      return;
     }
+    clearTimeout(p.timer);
+    pendiente.current = null;
+    marcar(id, false);
     actualizar(id, { disponible: true });
     setToast(null);
   }
@@ -285,10 +298,11 @@ export default function Home() {
               </select>
             </label>
             <label>¿Cuánto hay?
-              <input value={form.cantidad} onChange={set("cantidad")} placeholder="Ej. 80 lb o 3 gavetas" />
+              <input {...campo("cantidad")} maxLength={MAX.cantidad} value={form.cantidad} onChange={set("cantidad")} placeholder="Ej. 80 lb o 3 gavetas" />
+              {errorDe("cantidad")}
             </label>
             <label>Tu nombre
-              <input {...campo("vendedor")} required autoComplete="name" value={form.vendedor} onChange={set("vendedor")} placeholder="Ej. Don Pepe" />
+              <input {...campo("vendedor")} required autoComplete="name" maxLength={MAX.vendedor} value={form.vendedor} onChange={set("vendedor")} placeholder="Ej. Don Pepe" />
               {errorDe("vendedor")}
             </label>
             <label className="full">WhatsApp
@@ -367,7 +381,7 @@ export default function Home() {
                             <a className="wa" href={`https://wa.me/${c.whatsapp}?text=${msg}`} target="_blank" rel="noopener noreferrer" aria-label={`Lo quiero: escribir a ${c.vendedor} por WhatsApp`}>Lo quiero</a>
                           )}
                           {user && (c.user_id === user.id || esAdmin) && (
-                          <button className="btn sec" onClick={() => agotado(c)} aria-label={`Se acabó: marcar ${c.especie} como agotado`}>Se acabó</button>
+                          <button className="btn sec" disabled={marcando.has(c.id)} onClick={() => agotado(c)} aria-label={`Se acabó: marcar ${c.especie} como agotado`}>Se acabó</button>
                         )}
                         </div>
                       )}

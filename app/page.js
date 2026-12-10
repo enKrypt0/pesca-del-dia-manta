@@ -10,6 +10,8 @@ const ESPECIES = ["Atún aleta amarilla", "Dorado", "Pargo", "Corvina", "Picudo"
 const LUGARES = ["Playita Mía", "Los Esteros", "Mercado Central", "San Mateo", "Jaramijó", "Santa Marianita"];
 const RECORDAR = "pesca:vendedor";
 const DESHACER_MS = 5000;
+// Same limits as supabase/004_validaciones.sql.
+const MAX = { vendedor: 60, cantidad: 40 };
 
 // Accepts 0991234567, +593 99 123 4567 or 593991234567 and returns 593991234567, else null.
 function normalizarWhatsapp(v) {
@@ -25,11 +27,15 @@ function validar(f) {
   if (!f.precio || !(precio > 0)) e.precio = "Pon el precio, por ejemplo 2.50.";
   else if (precio >= 1e6) e.precio = "Ese precio es demasiado alto.";
   if (!f.vendedor.trim()) e.vendedor = "Escribe tu nombre para que te reconozcan.";
+  else if (f.vendedor.trim().length > MAX.vendedor) e.vendedor = `Máximo ${MAX.vendedor} letras.`;
+  if (f.cantidad.trim().length > MAX.cantidad) e.cantidad = `Máximo ${MAX.cantidad} letras.`;
   if (f.whatsapp.trim() && !normalizarWhatsapp(f.whatsapp)) e.whatsapp = "Usa un celular de Ecuador, por ejemplo 0991234567.";
   return e;
 }
 
 function mensajeError(err) {
+  // 23514: a check constraint from supabase/004_validaciones.sql rejected the row.
+  if (err?.code === "23514") return "Algún dato no es válido. Revisa el formulario e intenta otra vez.";
   return /fetch|network|conex/i.test(err?.message || "")
     ? "No hay conexión. Revisa tu internet e intenta otra vez."
     : "No se pudo publicar. Intenta otra vez en un momento.";
@@ -188,7 +194,11 @@ export default function Home() {
       pendiente.current = null;
     } else {
       // The undo window already closed and the change was saved; revert it.
-      supabase.from("capturas").update({ disponible: true }).eq("id", id).then(() => {});
+      supabase.from("capturas").update({ disponible: true }).eq("id", id).then(({ error }) => {
+        if (!error) return;
+        actualizar(id, { disponible: false });
+        avisar({ tipo: "error", texto: "Ya quedó guardado como agotado y no se pudo deshacer.", ms: 8000 });
+      });
     }
     actualizar(id, { disponible: true });
     setToast(null);
@@ -269,10 +279,11 @@ export default function Home() {
               </select>
             </label>
             <label>¿Cuánto hay?
-              <input value={form.cantidad} onChange={set("cantidad")} placeholder="Ej. 80 lb o 3 gavetas" />
+              <input {...campo("cantidad")} maxLength={MAX.cantidad} value={form.cantidad} onChange={set("cantidad")} placeholder="Ej. 80 lb o 3 gavetas" />
+              {errorDe("cantidad")}
             </label>
             <label>Tu nombre
-              <input {...campo("vendedor")} required autoComplete="name" value={form.vendedor} onChange={set("vendedor")} placeholder="Ej. Don Pepe" />
+              <input {...campo("vendedor")} required autoComplete="name" maxLength={MAX.vendedor} value={form.vendedor} onChange={set("vendedor")} placeholder="Ej. Don Pepe" />
               {errorDe("vendedor")}
             </label>
             <label className="full">WhatsApp
